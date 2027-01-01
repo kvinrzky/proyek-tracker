@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="claude:search" content="To-do list dan habit tracker untuk beberapa proyek, dengan sub-tugas, filter tag, mode shift, timer pomodoro, dan cadangan JSON. Tampilan gelap.">
+  <title>4 Proyek Tracker — To-Do & Habit</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            bgBase: '#0B0D10',
+            bgCard: '#14171D',
+            bgHover: '#1C2028',
+            borderSubtle: '#262B36',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+ .btn,.fld{background:#14171D;border:1px solid #262B36;border-radius:.6rem;padding:.4rem .65rem;font-size:.75rem;min-width:0}.btn[aria-pressed=true]{background:#fff;color:#0f172a}
+    :root { color-scheme: dark; background: #0B0D10; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    /* Custom scrollbar minimalis untuk dark mode */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0B0D10; }
+    ::-webkit-scrollbar-thumb { background: #262B36; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #384050; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B0D10">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="bg-bgBase text-slate-100 font-sans antialiased min-h-screen selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- Toast Notification Container (pengganti alert) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Hidden File Input untuk Import JSON -->
+  <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" />
+
+  <!-- Main Wrapper -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-16">
+
+    <!-- 1. HEADER & MODE SHIFT -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-6 border-b border-borderSubtle">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
+            <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 text-sm shadow-lg shadow-blue-500/20">
+              4P
+            </span>
+            4 Proyek Tracker
+          </h1>
+          <p id="current-date-label" class="text-xs sm:text-sm text-slate-400 mt-1">
+            Memuat tanggal...
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Shift Switcher & Backup Actions -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="inline-flex p-1 rounded-xl bg-bgCard border border-borderSubtle overflow-x-auto max-w-full">
+          <button onclick="setShiftMode('pagi')" id="shift-btn-pagi"
+            class="shift-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap">
+            🌅 Shift Pagi
+          </button>
+          <button onclick="setShiftMode('malam')" id="shift-btn-malam"
+            class="shift-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap">
+            🌙 Shift Malam
+          </button>
+          <button onclick="setShiftMode('libur')" id="shift-btn-libur"
+            class="shift-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all whitespace-nowrap">
+            🌿 Hari Libur
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="exportData()" title="Backup data ke file JSON"
+            class="px-3 py-2 rounded-xl bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export JSON
+          </button>
+          <button onclick="triggerImport()" title="Restore data dari file JSON"
+            class="px-3 py-2 rounded-xl bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Import JSON
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Banner Saran Fokus sesuai Mode Shift -->
+    <div id="shift-banner" class="mt-5 p-3.5 sm:p-4 rounded-2xl border border-blue-500/20 bg-blue-500/10 flex items-start sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <span id="shift-banner-icon" class="text-xl mt-0.5 sm:mt-0">🌅</span>
+        <div>
+          <p id="shift-banner-title" class="text-sm font-semibold text-white">Mode Shift Pagi Aktif (04:15 – 19:00)</p>
+          <p id="shift-banner-desc" class="text-xs text-slate-300 mt-0.5">Fokus di bus: #perjalanan. Saat pulang (maks 1–2 jam): #pc & upload #cepat.</p>
+        </div>
+      </div>
+      <span id="shift-quick-stat" class="hidden sm:inline-flex px-2.5 py-1 rounded-lg bg-white/10 text-xs font-medium text-white whitespace-nowrap">
+        0 Tugas Selesai
+      </span>
+    </div>
+
+    <!-- 2. TOP WIDGETS: HABIT TRACKER (Kiri) + POMODORO TIMER (Kanan) -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-5">
+
+      <!-- 3. PANEL HABIT TRACKER HARIAN (2 Kolom di Desktop) -->
+      <div class="lg:col-span-2 bg-bgCard border border-borderSubtle rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3.5">
+          <div>
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+              <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+              Habit Tracker Harian
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Jaga streak harian untuk 3 proyek baru & batas Bearfish</p>
+          </div>
+          <span id="habit-progress-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">
+            0/4 Selesai
+          </span>
+        </div>
+
+        <div id="habit-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Dirender oleh JS -->
+        </div>
+      </div>
+
+      <!-- 4. TIMER POMODORO BAWAAN (1 Kolom di Desktop) -->
+      <div class="bg-bgCard border border-borderSubtle rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+              <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+              Timer Bearfish
+            </h2>
+            <span id="timer-status-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-800 text-slate-400">
+              Siap
+            </span>
+          </div>
+
+          <!-- Preset Durasi -->
+          <div class="grid grid-cols-3 gap-2 mb-4">
+            <button onclick="setTimerPreset(25)" id="preset-25"
+              class="preset-btn py-1.5 rounded-lg text-xs font-semibold border transition">
+              25 mnt
+            </button>
+            <button onclick="setTimerPreset(60)" id="preset-60"
+              class="preset-btn py-1.5 rounded-lg text-xs font-semibold border transition">
+              60 mnt
+            </button>
+            <button onclick="setTimerPreset(120)" id="preset-120"
+              class="preset-btn py-1.5 rounded-lg text-xs font-semibold border transition">
+              120 mnt
+            </button>
+          </div>
+
+          <!-- Tampilan Waktu -->
+          <div class="text-center py-2">
+            <div id="timer-display" class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums text-white">
+              25:00
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-3">
+              <div id="timer-progress-bar" class="h-full bg-blue-500 transition-all duration-300" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kontrol Start/Pause/Reset -->
+        <div class="flex items-center gap-2 mt-4">
+          <button onclick="toggleTimer()" id="timer-toggle-btn"
+            class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-sm font-semibold text-white transition shadow-lg shadow-blue-600/20">
+            Start
+          </button>
+          <button onclick="resetTimer()"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+ <div class="bg-bgCard border border-borderSubtle rounded-2xl p-4"><h2 class="font-bold text-sm mb-2">Stok siap tayang</h2><div id="x-stock"></div></div>
+ <div class="bg-bgCard border border-borderSubtle rounded-2xl p-4"><h2 class="font-bold text-sm mb-2">Rotasi shift</h2>
+  <p class="text-xs text-slate-400 mb-2">P = pagi, M = malam, L = libur. Tulis satu siklus penuh (cuti 14 hari: 14 huruf).</p>
+  <div class="flex flex-wrap gap-2"><input id="x-start" type="date" class="fld" aria-label="Tanggal mulai siklus"><input id="x-pattern" class="fld" aria-label="Pola siklus" maxlength="60"></div>
+  <p id="x-today" class="text-xs mt-2"></p></div>
+ <div class="bg-bgCard border border-borderSubtle rounded-2xl p-4"><h2 class="font-bold text-sm mb-2">Bearfish</h2>
+  <p id="x-log" class="text-sm"></p><p id="x-history" class="text-xs text-slate-400 mb-2"></p>
+  <input id="x-akun" class="fld w-full mb-2" placeholder="ID Melaut aktif (2–3 ID)">
+  <button class="btn" id="x-any">Sudah cek force-close AnyDesk</button> <span id="x-anyinfo" class="text-xs"></span></div>
+ <div class="bg-bgCard border border-borderSubtle rounded-2xl p-4"><h2 class="font-bold text-sm mb-2">Catatan: <span id="x-notename"></span></h2>
+  <textarea id="x-note" rows="5" class="fld w-full" placeholder="Link produk, judul cerita, ID akun…"></textarea></div>
+</section>
+<div class="flex flex-wrap gap-2 mt-4 items-center">
+ <input id="x-search" class="fld flex-1" placeholder="Cari tugas ( / ), tugas baru ( N )">
+ <button class="btn" id="x-low">Sisa tenaga rendah</button><button class="btn" id="x-reset">Reset harian</button>
+ <button class="btn" id="x-csv">Export CSV</button><button class="btn" id="x-copy">Salin ringkasan</button>
+ <span id="x-backup" class="text-xs w-full"></span>
+</div>
+<!-- 3. AREA UTAMA: SIDEBAR PROYEK + DAFTAR TUGAS -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+
+      <!-- 2. SIDEBAR / TAB PROYEK -->
+      <aside class="lg:col-span-3">
+        <div class="lg:sticky lg:top-5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 px-1">
+            Daftar Proyek
+          </h3>
+          <nav id="project-nav" class="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-2 lg:pb-0">
+            <!-- Dirender oleh JS -->
+          </nav>
+
+          <!-- Ringkasan Cepat Desktop -->
+          <div class="hidden lg:block mt-6 p-4 rounded-2xl bg-bgCard border border-borderSubtle">
+            <p class="text-xs font-semibold text-slate-300 mb-2">Ringkasan Progres</p>
+            <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
+              <span>Tugas Selesai</span>
+              <span id="sidebar-progress-text" class="text-white font-semibold">0/0</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="sidebar-progress-bar" class="h-full bg-gradient-to-r from-blue-500 via-purple-500 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- MAIN TASK AREA -->
+      <main class="lg:col-span-9 flex flex-col gap-4">
+
+        <!-- Form Tambah Tugas Baru -->
+        <form onsubmit="handleAddTask(event)" class="bg-bgCard border border-borderSubtle rounded-2xl p-4">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="new-task-title" required
+              placeholder="Tambah tugas baru... (misal: Riset produk unik di Shopee)"
+              class="flex-1 bg-bgBase border border-borderSubtle rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition" />
+            <div class="flex gap-2">
+              <select id="new-task-project"
+                class="bg-bgBase border border-borderSubtle rounded-xl px-3 py-2.5 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-blue-500">
+                <option value="bearfish">Bearfish</option>
+                <option value="racun">Racun Belanja</option>
+                <option value="clipper">Clipper</option>
+                <option value="bulir">Bulir Malam</option>
+                <option value="pribadi">Kerja & Pribadi</option>
+                <option value="batching">Stok Batching</option>
+              </select>
+              <select id="new-task-tag"
+                class="bg-bgBase border border-borderSubtle rounded-xl px-3 py-2.5 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-blue-500">
+                <option value="#perjalanan">#perjalanan</option>
+                <option value="#pc">#pc</option>
+                <option value="#cepat">#cepat</option>
+              </select>
+              <button type="submit"
+                class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-200 text-slate-900 font-semibold text-sm transition whitespace-nowrap">
+                + Tambah
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- 5. FILTER TAG ENERGI & STATUS -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2" id="tag-filter-container">
+            <button onclick="setTagFilter('all')" id="tag-btn-all"
+              class="tag-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition">
+              Semua Tag
+            </button>
+            <button onclick="setTagFilter('#perjalanan')" id="tag-btn-perjalanan"
+              class="tag-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition">
+              🚌 #perjalanan
+            </button>
+            <button onclick="setTagFilter('#pc')" id="tag-btn-pc"
+              class="tag-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition">
+              💻 #pc
+            </button>
+            <button onclick="setTagFilter('#cepat')" id="tag-btn-cepat"
+              class="tag-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition">
+              ⚡ #cepat
+            </button>
+          </div>
+
+          <button onclick="clearCompletedTasks()"
+            class="text-xs text-slate-400 hover:text-rose-400 transition px-2 py-1">
+            Hapus yang selesai
+          </button>
+        </div>
+
+        <!-- 6. DAFTAR TUGAS & SUB-TUGAS -->
+        <div id="task-list-container" class="flex flex-col gap-3">
+          <!-- Dirender oleh JS -->
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI PROYEK & DATA DEFAULT
+    // =========================================================================
+    const STORAGE_KEY = '4proyek_tracker_v1';
+
+    const PROJECTS = [
+      { id: 'all', name: 'Semua Proyek', color: 'slate', dot: 'bg-slate-400', badge: 'bg-slate-500/15 text-slate-300 border-slate-500/30', ring: 'border-slate-500/40' },
+      { id: 'bearfish', name: 'Bearfish', color: 'blue', dot: 'bg-blue-500', badge: 'bg-blue-500/15 text-blue-300 border-blue-500/30', ring: 'border-blue-500/40' },
+      { id: 'racun', name: 'Racun Belanja', color: 'orange', dot: 'bg-orange-500', badge: 'bg-orange-500/15 text-orange-300 border-orange-500/30', ring: 'border-orange-500/40' },
+      { id: 'clipper', name: 'Clipper', color: 'yellow', dot: 'bg-yellow-400', badge: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30', ring: 'border-yellow-500/40' },
+      { id: 'bulir', name: 'Bulir Malam', color: 'purple', dot: 'bg-purple-500', badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30', ring: 'border-purple-500/40' },
+      { id: 'pribadi', name: 'Kerja & Pribadi', color: 'gray', dot: 'bg-gray-400', badge: 'bg-gray-500/15 text-gray-300 border-gray-500/30', ring: 'border-gray-500/40' },
+      { id: 'batching', name: 'Stok Batching', color: 'emerald', dot: 'bg-emerald-500', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', ring: 'border-emerald-500/40' }
+    ];
+
+    const SHIFT_CONFIG = {
+      pagi: {
+        icon: '🌅',
+        title: 'Mode Shift Pagi (04:15 – 19:00)',
+        desc: 'Di bus gunakan filter #perjalanan (riset produk & bahan klip). Di rumah (maks 1–2 jam) fokus #pc & upload #cepat.',
+        classes: 'border-blue-500/25 bg-blue-500/10'
+      },
+      malam: {
+        icon: '🌙',
+        title: 'Mode Shift Malam (16:15 – 07:00)',
+        desc: 'Simpan ide & link di bus (#perjalanan). Cek Bearfish via AnyDesk saat istirahat, lalu jadwalkan upload sebelum tidur.',
+        classes: 'border-purple-500/25 bg-purple-500/10'
+      },
+      libur: {
+        icon: '🌿',
+        title: 'Mode Hari Libur (Batching Stok 1 Minggu)',
+        desc: 'Gunakan 2–3 jam pagi/siang saat segar untuk menyelesaikan tab Stok Batching agar hari kerja tinggal upload!',
+        classes: 'border-emerald-500/25 bg-emerald-500/10'
+      }
+    };
+
+    function getTodayISO() {
+      const now = new Date();
+      return now.toLocaleDateString('sv');
+    }
+
+    function getDefaultData() {
+      return {
+        shiftMode: 'pagi',
+        habits: [
+          { id: 'h-bearfish', title: 'Bearfish (Maks 2 jam)', color: 'blue', streak: 0, lastChecked: '' },
+          { id: 'h-racun', title: 'Racun Belanja (1 upload)', color: 'orange', streak: 0, lastChecked: '' },
+          { id: 'h-clipper', title: 'Clipper (1 klip)', color: 'yellow', streak: 0, lastChecked: '' },
+          { id: 'h-bulir', title: 'Bulir Malam (1 episode)', color: 'purple', streak: 0, lastChecked: '' }
+        ],
+        tasks: [
+          // Bearfish
+          { id: 't-1', projectId: 'bearfish', title: 'Cek AnyDesk & Force-Close', tag: '#cepat', completed: false, expanded: false, subtasks: [] },
+          { id: 't-2', projectId: 'bearfish', title: 'Pantau Fafa & Zeus maks 1-2 jam', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          { id: 't-3', projectId: 'bearfish', title: 'Cek Modal Melaut 2-3 ID', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          { id: 't-4', projectId: 'bearfish', title: 'Catat Transaksi & Stok', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          // Racun Belanja
+          { id: 't-5', projectId: 'racun', title: 'Riset 1-2 Produk Worth It', tag: '#perjalanan', completed: false, expanded: false, subtasks: [] },
+          { id: 't-6', projectId: 'racun', title: 'Bikin Video Masalah -> Solusi', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          { id: 't-7', projectId: 'racun', title: 'Tempel Link Affiliate', tag: '#cepat', completed: false, expanded: false, subtasks: [] },
+          { id: 't-8', projectId: 'racun', title: 'Upload & Duplikasi Angle Laku', tag: '#cepat', completed: false, expanded: false, subtasks: [] },
+          // Clipper
+          { id: 't-9', projectId: 'clipper', title: 'Simpan Bahan Klip di Bus', tag: '#perjalanan', completed: false, expanded: false, subtasks: [] },
+          { id: 't-10', projectId: 'clipper', title: 'Potong Hook 3 Detik Pertama', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          { id: 't-11', projectId: 'clipper', title: 'Tambah Subtitle & Export', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          { id: 't-12', projectId: 'clipper', title: 'Upload & Cek Jam Tayang', tag: '#cepat', completed: false, expanded: false, subtasks: [] },
+          // Bulir Malam
+          {
+            id: 't-13', projectId: 'bulir', title: 'Buat Naskah & VO', tag: '#pc', completed: false, expanded: true,
+            subtasks: [{ id: 's-1', title: 'Cek rule & pacing', completed: false }]
+          },
+          {
+            id: 't-14', projectId: 'bulir', title: 'Buat Animasi', tag: '#pc', completed: false, expanded: true,
+            subtasks: [{ id: 's-2', title: 'Amber & charcoal 9:16', completed: false }]
+          },
+          {
+            id: 't-15', projectId: 'bulir', title: 'Upload Bulir Malam', tag: '#cepat', completed: false, expanded: true,
+            subtasks: [{ id: 's-3', title: 'Shorts, TikTok, FB Pro', completed: false }]
+          },
+          // Stok Batching
+          { id: 't-16', projectId: 'batching', title: 'Stok 5-7 video Racun Belanja', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          { id: 't-17', projectId: 'batching', title: 'Potong & export 5-7 klip', tag: '#pc', completed: false, expanded: false, subtasks: [] },
+          { id: 't-18', projectId: 'batching', title: 'Finalisasi 3-5 naskah & VO Bulir Malam', tag: '#pc', completed: false, expanded: false, subtasks: [] }
+        ]
+      };
+    }
+
+    // State Aplikasi
+    let appState = loadState();
+    let activeProjectFilter = 'all';
+    let activeTagFilter = 'all';
+
+    // State Pomodoro Timer
+    let timerPresetMinutes = 25;
+    let timerSecondsLeft = 25 * 60;
+    let timerInterval = null;
+    let isTimerRunning = false;
+
+    // =========================================================================
+    // 2. LOAD & SAVE LOCALSTORAGE
+    // =========================================================================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const data = getDefaultData();
+          const old = JSON.parse(localStorage.getItem('papan-v2') || 'null');
+          const ids = ['bearfish','racun','clipper','bulir','pribadi','batching'];
+          const seeds = ['Sesi farming harian','Upload 1 video affiliate','Buat 1 klip','Produksi 1 episode'];
+          (old ? old.tasks : []).filter(t => !seeds.includes(t.text)).forEach((t, i) => data.tasks.unshift({
+            id: 't-lama-' + i, projectId: ids[t.p], title: t.text, tag: t.tag || '#cepat', completed: t.done, expanded: false,
+            subtasks: t.subs.map((x, j) => ({ id: 's-lama-' + i + '-' + j, title: x.text, completed: x.done }))
+          }));
+          return data;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed.tasks || !parsed.habits) return getDefaultData();
+        return parsed;
+      } catch (err) {
+        console.error('Gagal memuat localStorage:', err);
+        return getDefaultData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('Gagal menyimpan localStorage:', err);
+        showToast('Gagal menyimpan ke memori lokal.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. TOAST NOTIFICATION (PENGGANTI ALERT)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 border-slate-600 text-white',
+        success: 'bg-emerald-950 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950 border-rose-500/50 text-rose-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xl transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 4. MODE SHIFT
+    // =========================================================================
+    function setShiftMode(mode) {
+      appState.shiftMode = mode;
+      saveState();
+
+      // Otomatis arahkan filter proyek jika masuk Hari Libur
+      if (mode === 'libur') {
+        activeProjectFilter = 'batching';
+      } else if (activeProjectFilter === 'batching') {
+        activeProjectFilter = 'all';
+      }
+      renderAll();
+    }
+
+    function renderShiftMode() {
+      const mode = appState.shiftMode || 'pagi';
+      ['pagi', 'malam', 'libur'].forEach(m => {
+        const btn = document.getElementById(`shift-btn-${m}`);
+        if (m === mode) {
+          btn.className = 'shift-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-sm transition-all whitespace-nowrap';
+        } else {
+          btn.className = 'shift-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all whitespace-nowrap';
+        }
+      });
+
+      const cfg = SHIFT_CONFIG[mode];
+      const banner = document.getElementById('shift-banner');
+      banner.className = `mt-5 p-3.5 sm:p-4 rounded-2xl border flex items-start sm:items-center justify-between gap-3 transition-colors ${cfg.classes}`;
+      document.getElementById('shift-banner-icon').textContent = cfg.icon;
+      document.getElementById('shift-banner-title').textContent = cfg.title;
+      document.getElementById('shift-banner-desc').textContent = cfg.desc;
+    }
+
+    // =========================================================================
+    // 5. HABIT TRACKER HARIAN
+    // =========================================================================
+    function toggleHabit(habitId) {
+      const today = getTodayISO();
+      const habit = appState.habits.find(h => h.id === habitId);
+      if (!habit) return;
+
+      if (habit.lastChecked === today) {
+        habit.lastChecked = '';
+        habit.streak = Math.max(0, habit.streak - 1);
+      } else {
+        habit.lastChecked = today;
+        habit.streak += 1;
+        showToast(`Mantap! Streak "${habit.title}" naik jadi ${habit.streak} hari!`, 'success');
+      }
+      saveState();
+      renderHabits();
+    }
+
+    function renderHabits() {
+      const today = getTodayISO();
+      const grid = document.getElementById('habit-grid');
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      appState.habits.forEach(h => { if (h.lastChecked !== today && h.lastChecked !== y.toLocaleDateString('sv')) h.streak = 0; });
+      grid.innerHTML = '';
+
+      let doneCount = 0;
+      const colorMap = {
+        blue: { active: 'border-blue-500/60 bg-blue-500/15', check: 'bg-blue-500 border-blue-500' },
+        orange: { active: 'border-orange-500/60 bg-orange-500/15', check: 'bg-orange-500 border-orange-500' },
+        yellow: { active: 'border-yellow-500/60 bg-yellow-500/15', check: 'bg-yellow-400 border-yellow-400 text-slate-900' },
+        purple: { active: 'border-purple-500/60 bg-purple-500/15', check: 'bg-purple-500 border-purple-500' }
+      };
+
+      appState.habits.forEach(h => {
+        const isDone = h.lastChecked === today;
+        if (isDone) doneCount++;
+        const style = colorMap[h.color] || colorMap.blue;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => toggleHabit(h.id);
+        card.className = `w-full text-left p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+          isDone ? style.active : 'bg-bgBase border-borderSubtle hover:border-slate-600'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="flex-shrink-0 w-5 h-5 rounded-md border flex items-center justify-center transition ${
+              isDone ? style.check : 'border-slate-600 bg-transparent'
+            }">
+              ${isDone ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </span>
+            <span class="text-sm font-medium truncate ${isDone ? 'text-white' : 'text-slate-300'}">${h.title}</span>
+          </div>
+          <div class="flex-shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+            <span class="text-xs">🔥</span>
+            <span class="text-xs font-bold tabular-nums text-white">${h.streak}</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById('habit-progress-badge').textContent = `${doneCount}/${appState.habits.length} Selesai`;
+    }
+
+    // =========================================================================
+    // 6. POMODORO TIMER
+    // =========================================================================
+    function formatTime(totalSeconds) {
+      const m = Math.floor(totalSeconds / 60);
+      const s = totalSeconds % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timer-display').textContent = formatTime(timerSecondsLeft);
+      const total = timerPresetMinutes * 60;
+      const pct = total > 0 ? (timerSecondsLeft / total) * 100 : 0;
+      document.getElementById('timer-progress-bar').style.width = `${pct}%`;
+
+      [25, 60, 120].forEach(p => {
+        const btn = document.getElementById(`preset-${p}`);
+        if (p === timerPresetMinutes) {
+          btn.className = 'preset-btn py-1.5 rounded-lg text-xs font-semibold border bg-blue-500/20 border-blue-500/60 text-blue-300 transition';
+        } else {
+          btn.className = 'preset-btn py-1.5 rounded-lg text-xs font-semibold border bg-bgBase border-borderSubtle text-slate-400 hover:text-white transition';
+        }
+      });
+
+      const toggleBtn = document.getElementById('timer-toggle-btn');
+      const statusBadge = document.getElementById('timer-status-badge');
+      if (isTimerRunning) {
+        toggleBtn.textContent = 'Pause';
+        toggleBtn.className = 'flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-sm font-semibold text-white transition';
+        statusBadge.textContent = 'Berjalan';
+        statusBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300';
+      } else {
+        toggleBtn.textContent = timerSecondsLeft < total && timerSecondsLeft > 0 ? 'Lanjut' : 'Start';
+        toggleBtn.className = 'flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition shadow-lg shadow-blue-600/20';
+        statusBadge.textContent = timerSecondsLeft === 0 ? 'Selesai!' : 'Siap';
+        statusBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-800 text-slate-400';
+      }
+    }
+
+    function setTimerPreset(minutes) {
+      pauseTimer();
+      timerPresetMinutes = minutes;
+      timerSecondsLeft = minutes * 60;
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      if (isTimerRunning) {
+        pauseTimer();
+      } else {
+        if (timerSecondsLeft <= 0) timerSecondsLeft = timerPresetMinutes * 60;
+        isTimerRunning = true;
+        const endAt = Date.now() + timerSecondsLeft * 1000;
+        timerInterval = setInterval(() => {
+          timerSecondsLeft = Math.round((endAt - Date.now()) / 1000);
+          if (timerSecondsLeft <= 0) {
+            timerSecondsLeft = 0;
+            pauseTimer();
+            onSessionDone(); showToast(`Waktu ${timerPresetMinutes} menit selesai! Waktunya berhenti pantau Bearfish.`, 'success');
+          }
+          updateTimerUI();
+        }, 1000);
+        updateTimerUI();
+      }
+    }
+
+    function pauseTimer() {
+      isTimerRunning = false;
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      timerSecondsLeft = timerPresetMinutes * 60;
+      updateTimerUI();
+    }
+
+    // =========================================================================
+    // 7. NAVIGASI PROYEK & FILTER TAG
+    // =========================================================================
+    function setProjectFilter(projectId) {
+      activeProjectFilter = projectId;
+      // Sinkronkan dropdown tambah tugas agar praktis
+      if (projectId !== 'all') {
+        document.getElementById('new-task-project').value = projectId;
+      }
+      renderProjectNav();
+      renderTasks();
+    }
+
+    function setTagFilter(tag) {
+      activeTagFilter = tag;
+      renderTagFilters();
+      renderTasks();
+    }
+
+    function renderProjectNav() {
+      const nav = document.getElementById('project-nav');
+      nav.innerHTML = '';
+
+      PROJECTS.forEach(p => {
+        const isActive = activeProjectFilter === p.id;
+        const count = p.id === 'all'
+          ? appState.tasks.filter(t => !t.completed).length
+          : appState.tasks.filter(t => t.projectId === p.id && !t.completed).length;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => setProjectFilter(p.id);
+        btn.className = `flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition whitespace-nowrap flex-shrink-0 lg:w-full ${
+          isActive
+            ? 'bg-bgCard text-white border border-slate-600/80 shadow-sm'
+            : 'text-slate-400 hover:text-white hover:bg-bgCard/60 border border-transparent'
+        }`;
+
+        btn.innerHTML = `
+          <span class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full ${p.dot}"></span>
+            <span>${p.name}</span>
+          </span>
+          <span class="text-xs px-2 py-0.5 rounded-md ${isActive ? 'bg-slate-800 text-white' : 'bg-slate-800/50 text-slate-500'}">
+            ${count}
+          </span>
+        `;
+        nav.appendChild(btn);
+      });
+    }
+
+    function renderTagFilters() {
+      const tags = [
+        { key: 'all', id: 'tag-btn-all' },
+        { key: '#perjalanan', id: 'tag-btn-perjalanan' },
+        { key: '#pc', id: 'tag-btn-pc' },
+        { key: '#cepat', id: 'tag-btn-cepat' }
+      ];
+      tags.forEach(t => {
+        const btn = document.getElementById(t.id);
+        if (activeTagFilter === t.key) {
+          btn.className = 'tag-btn px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white text-slate-900 border-white transition';
+        } else {
+          btn.className = 'tag-btn px-3 py-1.5 rounded-xl text-xs font-semibold border bg-bgCard text-slate-400 border-borderSubtle hover:text-white transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. CRUD TUGAS & SUB-TUGAS
+    // =========================================================================
+    function handleAddTask(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-task-title');
+      const title = input.value.trim();
+      if (!title) return;
+
+      const projectId = document.getElementById('new-task-project').value;
+      const tag = document.getElementById('new-task-tag').value;
+
+      appState.tasks.unshift({
+        id: 't-' + Date.now(),
+        projectId,
+        title,
+        tag,
+        completed: false,
+        expanded: false,
+        subtasks: []
+      });
+
+      input.value = '';
+      saveState();
+      renderAll();
+      showToast('Tugas baru ditambahkan!', 'success');
+    }
+
+    function toggleTask(taskId) {
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.completed = !task.completed;
+      saveState();
+      renderAll();
+    }
+
+    function deleteTask(taskId) {
+      appState.tasks = appState.tasks.filter(t => t.id !== taskId);
+      saveState();
+      renderAll();
+      showToast('Tugas dihapus.', 'info');
+    }
+
+    function clearCompletedTasks() {
+      const before = appState.tasks.length;
+      appState.tasks = appState.tasks.filter(t => !t.completed);
+      const removed = before - appState.tasks.length;
+      if (removed === 0) {
+        showToast('Tidak ada tugas yang sudah selesai.', 'info');
+        return;
+      }
+      saveState();
+      renderAll();
+      showToast(`${removed} tugas selesai telah dibersihkan.`, 'success');
+    }
+
+    function toggleExpand(taskId) {
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.expanded = !task.expanded;
+      saveState();
+      renderTasks();
+    }
+
+    function handleAddSubtask(e, taskId) {
+      e.preventDefault();
+      const input = document.getElementById(`sub-input-${taskId}`);
+      const title = input.value.trim();
+      if (!title) return;
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      if (!task.subtasks) task.subtasks = [];
+      task.subtasks.push({ id: 's-' + Date.now(), title, completed: false });
+      task.expanded = true;
+      saveState();
+      renderTasks();
+    }
+
+    function toggleSubtask(taskId, subId) {
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task || !task.subtasks) return;
+      const sub = task.subtasks.find(s => s.id === subId);
+      if (!sub) return;
+      sub.completed = !sub.completed;
+      saveState();
+      renderTasks();
+    }
+
+    function deleteSubtask(taskId, subId) {
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task || !task.subtasks) return;
+      task.subtasks = task.subtasks.filter(s => s.id !== subId);
+      saveState();
+      renderTasks();
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('task-list-container');
+      container.innerHTML = '';
+
+      const filtered = appState.tasks.filter(t => {
+        const matchProj = activeProjectFilter === 'all' || t.projectId === activeProjectFilter;
+        const matchTag = activeTagFilter === 'all' || t.tag === activeTagFilter;
+        const q = document.getElementById('x-search').value.toLowerCase();
+        const text = [t.title, ...(t.subtasks || []).map(x => x.title)].join(' ').toLowerCase();
+        return matchProj && matchTag && text.includes(q) && !(X().low && t.tag === '#pc');
+      });
+
+      // Hitung ringkasan progres
+      const totalTasks = appState.tasks.length;
+      const completedTasks = appState.tasks.filter(t => t.completed).length;
+      const pct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+      document.getElementById('sidebar-progress-text').textContent = `${completedTasks}/${totalTasks} (${pct}%)`;
+      document.getElementById('sidebar-progress-bar').style.width = `${pct}%`;
+      document.getElementById('shift-quick-stat').textContent = `${completedTasks}/${totalTasks} Tugas Selesai`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-bgCard border border-dashed border-borderSubtle rounded-2xl p-10 text-center">
+            <p class="text-slate-300 font-medium text-sm">Belum ada tugas di filter ini.</p>
+            <p class="text-slate-500 text-xs mt-1">Tambahkan tugas baru di atas atau ubah filter proyek/tag.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(task => {
+        const proj = PROJECTS.find(p => p.id === task.projectId) || PROJECTS[0];
+        const subCount = (task.subtasks || []).length;
+        const subDone = (task.subtasks || []).filter(s => s.completed).length;
+
+        const card = document.createElement('div');
+        card.className = `bg-bgCard border rounded-2xl transition-all ${
+          task.completed ? 'border-borderSubtle/60 opacity-70' : 'border-borderSubtle hover:border-slate-600'
+        }`;
+
+        card.innerHTML = `
+          <div class="p-3.5 sm:p-4 flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0 flex-1">
+              <!-- Checkbox Tugas -->
+              <button type="button" onclick="toggleTask('${task.id}')"
+                class="mt-0.5 flex-shrink-0 w-5 h-5 rounded-md border flex items-center justify-center transition ${
+                  task.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-500 hover:border-white'
+                }">
+                ${task.completed ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+              </button>
+
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium leading-snug break-words ${task.completed ? 'line-through text-slate-500' : 'text-slate-100'}">
+                  ${escapeHtml(task.title)}
+                </p>
+                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${proj.badge}">
+                    <span class="w-1.5 h-1.5 rounded-full ${proj.dot}"></span>
+                    ${proj.name}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/60">
+                    ${task.tag}
+                  </span>
+                  ${subCount > 0 ? `
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800/60 text-slate-400">
+                      Sub-task ${subDone}/${subCount}
+                    </span>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button type="button" onclick="toggleExpand('${task.id}')" title="Lihat / tambah sub-task"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                <svg class="w-4 h-4 transition-transform ${task.expanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              <button type="button" onclick="deleteTask('${task.id}')" title="Hapus tugas"
+                class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Area Sub-tugas -->
+          ${task.expanded ? `
+            <div class="px-4 pb-4 pt-2 border-t border-borderSubtle/60 bg-bgBase/40 rounded-b-2xl">
+              <div class="flex flex-col gap-2 mb-3 pl-2 sm:pl-6">
+                ${(task.subtasks || []).map(sub => `
+                  <div class="flex items-center justify-between gap-2 group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <button type="button" onclick="toggleSubtask('${task.id}', '${sub.id}')"
+                        class="flex-shrink-0 w-4 h-4 rounded border flex items-center justify-center transition ${
+                          sub.completed ? 'bg-blue-500 border-blue-500 text-white' : 'border-slate-600 hover:border-slate-400'
+                        }">
+                        ${sub.completed ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                      </button>
+                      <span class="text-xs sm:text-sm truncate ${sub.completed ? 'line-through text-slate-500' : 'text-slate-300'}">
+                        ${escapeHtml(sub.title)}
+                      </span>
+                    </div>
+                    <button type="button" onclick="deleteSubtask('${task.id}', '${sub.id}')"
+                      class="text-xs text-slate-600 hover:text-rose-400 transition px-1.5 py-0.5">
+                      ✕
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+
+              <form onsubmit="handleAddSubtask(event, '${task.id}')" class="flex gap-2 pl-2 sm:pl-6">
+                <input type="text" id="sub-input-${task.id}" placeholder="Tambah sub-task..."
+                  class="flex-1 bg-bgCard border border-borderSubtle rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+                <button type="submit"
+                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">
+                  + Sub
+                </button>
+              </form>
+            </div>
+          ` : ''}
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 9. EXPORT & IMPORT JSON
+    // =========================================================================
+    async function exportData() {
+      const dl = window.claude && await window.claude.use('downloads');
+      if (dl) {
+        try {
+          await dl.save({ filename: `4-proyek-backup-${getTodayISO()}.json`, data: JSON.stringify(appState, null, 2) });
+          markExport(); showToast('Backup JSON berhasil diekspor!', 'success');
+        } catch (err) { showToast('Ekspor dibatalkan atau gagal.', 'error'); }
+        return;
+      }
+      try {
+        const dataStr = JSON.stringify(appState, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `4-proyek-backup-${getTodayISO()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        markExport(); showToast('Backup JSON berhasil diunduh!', 'success');
+      } catch (err) {
+        console.error('Export gagal:', err);
+        showToast('Gagal mengekspor data.', 'error');
+      }
+    }
+
+    function triggerImport() {
+      document.getElementById('import-file-input').click();
+    }
+
+    document.getElementById('import-file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          const id = x => /^[\w-]+$/.test(x), str = x => typeof x === 'string';
+          const ok = Array.isArray(imported.tasks) && Array.isArray(imported.habits)
+            && imported.tasks.every(t => id(t.id) && str(t.title) && ['#perjalanan','#pc','#cepat'].includes(t.tag) && (t.subtasks || []).every(x => id(x.id) && str(x.title)))
+            && imported.habits.every(h => id(h.id) && str(h.title) && !/[<>]/.test(h.title) && Number.isInteger(h.streak));
+          if (!ok) {
+            showToast('Format file JSON tidak valid.', 'error');
+            return;
+          }
+          appState = imported;
+          saveState();
+          renderAll();
+          showToast('Data berhasil di-restore dari JSON!', 'success');
+        } catch (err) {
+          console.error('Import gagal:', err);
+          showToast('Gagal membaca file JSON.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // =========================================================================
+    // 10. INITIALIZATION
+    // =========================================================================
+    function renderAll() {
+      renderShiftMode();
+      renderHabits();
+      renderProjectNav();
+      renderTagFilters();
+      renderTasks();
+      updateTimerUI();
+    }
+
+    function initDate() {
+      const now = new Date();
+      const formatted = now.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      document.getElementById('current-date-label').textContent = formatted;
+    }
+
+    window.onload = () => {
+      initDate();
+      renderAll();
+    };
+  </script>
+<script>
+const $x = i => document.getElementById('x-' + i);
+const STOCK = { racun: 'Racun Belanja', clipper: 'Clipper', bulir: 'Bulir Malam' };
+const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv'); };
+function X() {
+  const x = appState.x = appState.x || {};
+  x.stock = x.stock || {}; x.notes = x.notes || {}; x.log = x.log || {};
+  if (typeof x.pattern !== 'string') x.pattern = 'PPPMMML';
+  return x;
+}
+function applyCycle() {
+  const x = X(), p = x.pattern.toUpperCase().replace(/[^PML]/g, '');
+  if (!x.start || !p) return 'Isi tanggal hari pertama siklus.';
+  const diff = Math.round((Date.parse(day()) - Date.parse(x.start)) / 864e5);
+  const i = ((diff % p.length) + p.length) % p.length;
+  const mode = { P: 'pagi', M: 'malam', L: 'libur' }[p[i]];
+  const stamp = day() + x.start + p;
+  if (x.applied !== stamp) { x.applied = stamp; appState.shiftMode = mode; saveState(); }
+  return `Hari ini ${mode}, hari ke-${i + 1} dari ${p.length}.`;
+}
+function renderX() {
+  const x = X();
+  $x('stock').replaceChildren(...Object.entries(STOCK).map(([k, name]) => {
+    const n = Number(x.stock[k]) || 0, row = document.createElement('div'), label = document.createElement('span');
+    row.className = 'flex flex-wrap items-center gap-2 mb-2';
+    label.className = 'flex-1 text-sm ' + (n <= 2 ? 'text-rose-400' : '');
+    label.textContent = `${name}: sisa ${n} hari` + (n <= 2 ? ', wajib batching' : '');
+    const add = (t, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.onclick = () => { fn(); saveState(); renderAll(); }; return b; };
+    row.append(label, add('−', () => x.stock[k] = Math.max(0, n - 1)), add('+', () => x.stock[k] = n + 1),
+      add('Paket 5 video', () => { const id = 't-' + Date.now(); appState.tasks.unshift({ id, projectId: 'batching', title: 'Batching 5 video ' + name, tag: '#pc', completed: false, expanded: true,
+        subtasks: [1,2,3,4,5].map(i => ({ id: id + '-' + i, title: `Video ${i}: naskah, edit, export`, completed: false })) }); showToast('Paket batching ditambahkan.'); }));
+    return row;
+  }));
+  const total = Number(x.log[day()]) || 0;
+  $x('log').textContent = `Hari ini ${total} menit dari batas 120.`;
+  $x('log').className = 'text-sm ' + (total >= 120 ? 'text-rose-400' : '');
+  $x('history').textContent = [1,2,3,4,5,6].filter(i => x.log[day(i)]).map(i => `${day(i).slice(5)}: ${Number(x.log[day(i)])} mnt`).join(', ');
+  $x('anyinfo').textContent = x.any && x.any.startsWith(day()) ? 'Dicek jam ' + x.any.slice(11) : 'Belum dicek hari ini';
+  const key = activeProjectFilter;
+  $x('notename').textContent = PROJECTS.find(p => p.id === key).name;
+  for (const [el, v] of [['note', x.notes[key]], ['akun', x.akun], ['start', x.start], ['pattern', x.pattern]])
+    if (document.activeElement !== $x(el)) $x(el).value = v || '';
+  $x('low').setAttribute('aria-pressed', !!x.low);
+  const age = x.lastExport ? Math.floor((Date.now() - x.lastExport) / 864e5) : null;
+  $x('backup').textContent = age === null ? 'Belum pernah backup. Tekan Export JSON.' : `Backup terakhir: ${age ? age + ' hari lalu' : 'hari ini'}`;
+  $x('backup').className = 'text-xs w-full ' + (age === null || age >= 7 ? 'text-rose-400' : age >= 3 ? 'text-amber-300' : 'text-emerald-300');
+}
+const baseAll = renderAll;
+renderAll = () => { const info = applyCycle(); baseAll(); $x('today').textContent = info; renderX(); };
+const baseFilter = setProjectFilter;
+setProjectFilter = id => { baseFilter(id); renderX(); };
+const baseHabit = toggleHabit;
+toggleHabit = id => {
+  const h = appState.habits.find(a => a.id === id), k = id.slice(2), was = h.lastChecked === day();
+  baseHabit(id);
+  const x = X();
+  if (!was && STOCK[k] && x.stock[k] > 0) { x.stock[k]--; (x.used = x.used || {})[k] = day(); }
+  else if (was && x.used && x.used[k] === day()) { x.stock[k] = (Number(x.stock[k]) || 0) + 1; delete x.used[k]; }
+  saveState(); renderX();
+};
+function addLog(min) { const x = X(); x.log[day()] = (Number(x.log[day()]) || 0) + min; saveState(); renderX(); }
+const partial = () => { const used = Math.floor((timerPresetMinutes * 60 - timerSecondsLeft) / 60); if (timerSecondsLeft > 0 && used > 0) addLog(used); };
+const baseReset = resetTimer, basePreset = setTimerPreset, baseToggle = toggleTimer;
+resetTimer = () => { partial(); baseReset(); };
+setTimerPreset = m => { partial(); basePreset(m); };
+let audio;
+toggleTimer = () => {
+  try { audio = audio || new AudioContext(); audio.resume(); if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  baseToggle();
+};
+function onSessionDone() {
+  addLog(timerPresetMinutes);
+  try { [0, .35, .7].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); g.gain.value = .15; o.frequency.value = 660; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .2); }); } catch (e) {}
+  try { if (Notification.permission === 'granted') new Notification('Timer Bearfish selesai'); } catch (e) {}
+}
+function markExport() { X().lastExport = Date.now(); saveState(); renderX(); }
+for (const [el, set] of [['note', v => X().notes[activeProjectFilter] = v], ['akun', v => X().akun = v]])
+  $x(el).oninput = e => { set(e.target.value); saveState(); };
+for (const el of ['start', 'pattern']) $x(el).onchange = e => { X()[el] = e.target.value; saveState(); renderAll(); };
+$x('search').oninput = () => renderTasks();
+$x('low').onclick = () => { X().low = !X().low; saveState(); renderAll(); };
+$x('any').onclick = () => { X().any = day() + ' ' + new Date().toTimeString().slice(0, 5); saveState(); renderX(); };
+$x('reset').onclick = () => {
+  appState.tasks.filter(t => ['bearfish','racun','clipper','bulir'].includes(t.projectId)).forEach(t => { t.completed = false; (t.subtasks || []).forEach(a => a.completed = false); });
+  saveState(); renderAll(); showToast('Tugas harian 4 proyek dikosongkan centangnya.');
+};
+const pname = id => (PROJECTS.find(p => p.id === id) || {}).name || id;
+$x('csv').onclick = async () => {
+  const cell = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const rows = [['Jenis','Proyek','Isi','Tag','Status'],
+    ...appState.tasks.flatMap(t => [['Tugas', pname(t.projectId), t.title, t.tag, t.completed ? 'selesai' : 'belum'],
+      ...(t.subtasks || []).map(a => ['Sub-tugas', pname(t.projectId), a.title, t.tag, a.completed ? 'selesai' : 'belum'])]),
+    ...Object.entries(X().log).map(([d, m]) => ['Timer', 'Bearfish', d, '', m + ' menit'])];
+  const data = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n'), filename = `rekap-${day()}.csv`;
+  try {
+    const dl = window.claude && await window.claude.use('downloads');
+    if (dl) await dl.save({ filename, data });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); }
+  } catch (e) { showToast('Ekspor CSV dibatalkan atau gagal.', 'error'); }
+};
+$x('copy').onclick = async () => {
+  const x = X(), text = [`Recap ${day()}`, ...appState.habits.map(h => `${h.lastChecked === day() ? '✅' : '⬜'} ${h.title}`),
+    `Bearfish: ${x.log[day()] || 0} menit`, ...Object.entries(STOCK).map(([k, n]) => `Stok ${n}: ${x.stock[k] || 0} hari`),
+    'Tugas selesai:', ...appState.tasks.filter(t => t.completed).map(t => `- ${pname(t.projectId)}: ${t.title}`)].join('\n');
+  try { await navigator.clipboard.writeText(text); showToast('Ringkasan disalin.', 'success'); }
+  catch (e) { $x('note').value = text; showToast('Salin otomatis gagal. Ringkasan ada di kolom catatan.', 'error'); }
+};
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = e.key === '/' ? $x('search') : e.key.toLowerCase() === 'n' ? document.getElementById('new-task-title') : null;
+  if (el) { e.preventDefault(); el.focus(); }
+});
+</script>
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
